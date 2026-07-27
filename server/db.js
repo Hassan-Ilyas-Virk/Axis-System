@@ -19,9 +19,19 @@ export async function connectDB() {
           'connection string (or set it as an env var in the Vercel dashboard).'
       );
     }
-    cached.promise = mongoose.connect(uri, {
-      dbName: process.env.DB_NAME || 'axis_system',
-    });
+    cached.promise = mongoose
+      .connect(uri, {
+        dbName: process.env.DB_NAME || 'axis_system',
+        // Fail fast (well within the serverless timeout) instead of hanging.
+        serverSelectionTimeoutMS: 8000,
+      })
+      .catch((err) => {
+        // Don't cache a rejected promise — otherwise every future request on a
+        // warm instance replays this failure forever (even after the cause,
+        // e.g. an Atlas IP block, is fixed). Clear it so the next call retries.
+        cached.promise = null;
+        throw err;
+      });
   }
 
   cached.conn = await cached.promise;

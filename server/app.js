@@ -24,6 +24,24 @@ import {
 const app = express();
 app.use(express.json());
 
+// Diagnostic endpoint (no auth, no DB required). Reports whether the required
+// env vars are present and whether a DB connection can actually be established,
+// surfacing the error type without leaking the connection string.
+app.get('/api/health', async (req, res) => {
+  const env = {
+    MONGO_URL: Boolean(process.env.MONGO_URL),
+    DB_NAME: Boolean(process.env.DB_NAME),
+    JWT_SECRET: Boolean(process.env.JWT_SECRET),
+  };
+  let db = 'ok';
+  try {
+    await connectDB();
+  } catch (err) {
+    db = `${err.name || 'Error'}: ${err.message}`;
+  }
+  res.json({ ok: db === 'ok', env, db });
+});
+
 // Ensure a DB connection (cached) before handling any request.
 app.use(async (req, res, next) => {
   try {

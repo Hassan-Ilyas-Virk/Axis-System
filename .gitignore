@@ -1,0 +1,11 @@
+# Secrets — never commit
+.env
+.env.local
+
+# Dependencies / build output
+node_modules/
+dist/
+.vercel/
+
+# Misc
+.DS_Store

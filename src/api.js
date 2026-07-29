@@ -48,6 +48,19 @@ export const api = {
     request('/api/history?' + new URLSearchParams(params).toString()),
   remove: (kind, id) => request(`/api/${kind}/${id}`, { method: 'DELETE' }),
 
+  // inventory
+  listInventory: (q) =>
+    request('/api/inventory' + (q ? '?q=' + encodeURIComponent(q) : '')),
+  createInventory: (body) =>
+    request('/api/inventory', { method: 'POST', body: JSON.stringify(body) }),
+  updateInventory: (id, body) =>
+    request(`/api/inventory/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
+  deleteInventory: (id) =>
+    request(`/api/inventory/${id}`, { method: 'DELETE' }),
+
   // users (admin)
   listUsers: () => request('/api/users'),
   createUser: (body) =>
@@ -59,6 +72,9 @@ export const api = {
     }),
   deleteUser: (id) => request(`/api/users/${id}`, { method: 'DELETE' }),
 };
+
+// Inventory consumability classes (mirrors server/models/Inventory.js).
+export const CLASS_TYPES = ['Non Consumable', 'Semi Consumable', 'Consumable'];
 
 export const money = (n) =>
   'Rs. ' +

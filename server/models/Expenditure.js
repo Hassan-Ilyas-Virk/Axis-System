@@ -32,6 +32,11 @@ const expenditureSchema = new mongoose.Schema(
         },
       ],
     },
+    // Inventory items procured on this bill (many-to-many). Only meaningful for
+    // 'Procurement Bill'; other types leave this empty.
+    inventory_items: [
+      { type: mongoose.Schema.Types.ObjectId, ref: 'Inventory' },
+    ],
   },
   { collection: 'expenditure', versionKey: false }
 );

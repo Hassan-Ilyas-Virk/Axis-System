@@ -28,10 +28,11 @@ export default function Login() {
     <div className="bg-slate-100 text-slate-800 min-h-screen flex items-center justify-center px-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 text-center">
-          <p className="text-sm font-medium tracking-widest text-indigo-500 uppercase">
-            Axis System
-          </p>
-          <h1 className="text-2xl font-bold text-slate-900">Account Unit</h1>
+          <img
+            src="/logo.svg"
+            alt="Axis System"
+            className="mx-auto h-44 w-44"
+          />
         </div>
 
         <form

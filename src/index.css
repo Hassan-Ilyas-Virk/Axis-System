@@ -1,5 +1,20 @@
 @import "tailwindcss";
 
+/* Company brand blue (#346FB3, the logo blue) remapped onto the `indigo`
+   palette so all existing indigo-* accents render in the company colour. */
+@theme {
+  --color-indigo-50: #eff5fb;
+  --color-indigo-100: #dbe8f5;
+  --color-indigo-200: #bcd3ec;
+  --color-indigo-300: #93b6de;
+  --color-indigo-400: #5f8ecb;
+  --color-indigo-500: #3f7abd;
+  --color-indigo-600: #346fb3;
+  --color-indigo-700: #2c5d97;
+  --color-indigo-800: #274d7c;
+  --color-indigo-900: #243f63;
+}
+
 html,
 body,
 #root {

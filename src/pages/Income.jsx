@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../api.js';
 
-const TYPES = ['Petty Cash', 'Procurement Money', 'Special Fund'];
+const TYPES = ['Petty Cash', 'Procurement Money', 'Special Fund', 'Other'];
 const EMPTY = {
   amount: '',
   source: '',
@@ -134,12 +134,13 @@ export default function Income({ reloadBalance }) {
         </div>
       )}
 
-      {form.type === 'Special Fund' && (
+      {(form.type === 'Special Fund' || form.type === 'Other') && (
         <div>
           <label className="block text-sm font-medium mb-1">Description</label>
           <textarea
             name="description"
             rows="2"
+            required
             value={form.description}
             onChange={set('description')}
             className={inp}

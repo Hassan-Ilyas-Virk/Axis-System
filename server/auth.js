@@ -31,6 +31,8 @@ export const can = {
   editIncome: (role) => role === 'admin' || role === 'coo',
   editExpenditure: (role) =>
     role === 'admin' || role === 'coo' || role === 'manager',
+  manageInventory: (role) =>
+    role === 'admin' || role === 'coo' || role === 'manager',
   manageUsers: (role) => role === 'admin',
 };
 

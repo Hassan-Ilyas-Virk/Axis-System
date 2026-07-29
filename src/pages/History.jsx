@@ -8,6 +8,81 @@ const KIND_TABS = [
   ['income', 'Income'],
   ['expenditure', 'Expenditure'],
 ];
+
+// Clickable pills for the inventory items linked to a procurement expenditure.
+function ItemChips({ items, onOpen }) {
+  if (!items || items.length === 0) return null;
+  return (
+    <div className="mt-1 flex flex-wrap gap-1">
+      {items.map((it) => (
+        <button
+          key={it.id}
+          type="button"
+          onClick={() => onOpen(it)}
+          title="View item details"
+          className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+        >
+          {it.item_name}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// Popup showing the full detail of one inventory item.
+function ItemModal({ item, onClose }) {
+  if (!item) return null;
+  const rows = [
+    ['Classification', item.class_type],
+    ['Part no.', item.part_no],
+    ['Serial no.', item.serial_no],
+    ['Bill no.', item.bill_no],
+    [
+      'Purchased',
+      item.purchase_date ? formatDate(item.purchase_date).split(',')[0] : null,
+    ],
+  ].filter(([, v]) => v);
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40"
+      onClick={onClose}
+    >
+      <div
+        className="bg-white rounded-2xl shadow-lg max-w-md w-full p-5"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="text-lg font-semibold text-slate-900 break-words">
+            {item.item_name}
+          </h3>
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-slate-700 text-2xl leading-none"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <dl className="mt-3 space-y-2 text-sm">
+          {rows.map(([k, v]) => (
+            <div key={k} className="flex gap-3">
+              <dt className="w-28 shrink-0 text-slate-400">{k}</dt>
+              <dd className="text-slate-700 break-words">{v}</dd>
+            </div>
+          ))}
+          {item.description && (
+            <div>
+              <dt className="text-slate-400 mb-1">Description</dt>
+              <dd className="text-slate-700 whitespace-pre-wrap break-words">
+                {item.description}
+              </dd>
+            </div>
+          )}
+        </dl>
+      </div>
+    </div>
+  );
+}
 const PERIODS = [
   ['all', 'All time'],
   ['week', 'This week'],
@@ -32,6 +107,7 @@ export default function History({ reloadBalance }) {
     total_pages: 1,
   });
   const [loading, setLoading] = useState(true);
+  const [activeItem, setActiveItem] = useState(null);
 
   // Local state for the date-range form (applied on submit, like the old page).
   const [rangeSel, setRangeSel] = useState(range);
@@ -226,7 +302,10 @@ export default function History({ reloadBalance }) {
                       )}
                     </td>
                     <td className="py-2 pr-3">{item.type}</td>
-                    <td className="py-2 pr-3 text-slate-500">{details}</td>
+                    <td className="py-2 pr-3 text-slate-500">
+                      {!(details === '—' && item.items?.length) && details}
+                      <ItemChips items={item.items} onOpen={setActiveItem} />
+                    </td>
                     <td
                       className={`py-2 pr-3 text-right font-semibold whitespace-nowrap ${
                         isIncome ? 'text-emerald-600' : 'text-rose-600'
@@ -320,6 +399,7 @@ export default function History({ reloadBalance }) {
                       {details}
                     </p>
                   )}
+                  <ItemChips items={item.items} onOpen={setActiveItem} />
                 </li>
               );
             })}
@@ -348,6 +428,8 @@ export default function History({ reloadBalance }) {
           </button>
         </div>
       </div>
+
+      <ItemModal item={activeItem} onClose={() => setActiveItem(null)} />
     </section>
   );
 }

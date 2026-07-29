@@ -29,12 +29,13 @@ Axis System/
 ├── api/
 │   └── index.js             # The one Vercel function — forwards to server/app.js
 ├── server/                  # Express app + logic (bundled into the function)
-│   ├── app.js               # Routes: auth, users, balance, income, expenditure, history
+│   ├── app.js               # Routes: auth, users, balance, income, expenditure, inventory, history
 │   ├── db.js                # Cached Mongoose connection (reads MONGO_URL from env)
 │   ├── auth.js              # JWT sign/verify, bcrypt, requireAuth / requireRole
 │   └── models/
 │       ├── Income.js        # Schema + conditional-required validators
-│       ├── Expenditure.js
+│       ├── Expenditure.js   # + inventory_items[] link (Procurement Bill ↔ Inventory)
+│       ├── Inventory.js     # Stock item: name, part/serial, bill, class_type
 │       └── User.js          # name / email / passwordHash / role
 ├── scripts/                 # Local CLI tools (not deployed)
 │   ├── dev-server.js        # Runs the Express app on :3001 for local dev

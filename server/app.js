@@ -11,6 +11,7 @@ import mongoose from 'mongoose';
 import { connectDB } from './db.js';
 import { Income } from './models/Income.js';
 import { Expenditure } from './models/Expenditure.js';
+import { Inventory } from './models/Inventory.js';
 import { User, ROLES } from './models/User.js';
 import {
   comparePassword,
@@ -290,13 +291,25 @@ app.post(
   async (req, res, next) => {
   const b = req.body || {};
   try {
+    const type = clean(b.type);
+    // Only Procurement Bills carry inventory links; ignore any sent otherwise.
+    let inventoryItems = [];
+    if (type === 'Procurement Bill' && Array.isArray(b.inventory_items)) {
+      const ids = b.inventory_items.filter((id) =>
+        mongoose.isValidObjectId(id)
+      );
+      // Keep only ids that actually exist, so a stale/forged id can't sneak in.
+      const found = await Inventory.find({ _id: { $in: ids } }).select('_id');
+      inventoryItems = found.map((d) => d._id);
+    }
     const doc = new Expenditure({
       amount: toAmount(b.amount),
       transaction_date: clean(b.transaction_date)
         ? new Date(b.transaction_date)
         : undefined,
-      type: clean(b.type),
+      type,
       description: clean(b.description),
+      inventory_items: inventoryItems,
     });
     await doc.save();
     res.status(201).json({ id: String(doc._id) });
@@ -323,7 +336,17 @@ app.get('/api/history', async (req, res, next) => {
     const match = dateMatch(startDt, endDt);
     const matchStage = Object.keys(match).length ? [{ $match: match }] : [];
     const order = { $sort: { transaction_date: -1, _id: -1 } };
-    const paginate = [{ $skip: skip }, { $limit: PAGE_SIZE }];
+    // Join linked inventory docs (expenditure only; income has no such field).
+    // Runs after pagination so it only resolves the current page of rows.
+    const lookupInventory = {
+      $lookup: {
+        from: 'inventory',
+        localField: 'inventory_items',
+        foreignField: '_id',
+        as: 'inventory_detail',
+      },
+    };
+    const paginate = [{ $skip: skip }, { $limit: PAGE_SIZE }, lookupInventory];
 
     let total;
     let docs;
@@ -363,7 +386,16 @@ app.get('/api/history', async (req, res, next) => {
       ]);
     }
 
-    const items = docs.map(({ _id, ...rest }) => ({ id: String(_id), ...rest }));
+    const items = docs.map(
+      ({ _id, inventory_items, inventory_detail, ...rest }) => ({
+        id: String(_id),
+        ...rest,
+        items: (inventory_detail || []).map(({ _id, __v, ...r }) => ({
+          id: String(_id),
+          ...r,
+        })),
+      })
+    );
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
     res.json({
@@ -399,6 +431,89 @@ app.delete(
   requireRole('admin', 'coo', 'manager'),
   deleteFrom(Expenditure)
 );
+
+// --------------------------------------------------------------------------- //
+// Inventory (standalone module; writes limited to expenditure-capable roles)
+// --------------------------------------------------------------------------- //
+
+const INVENTORY_WRITE = requireRole('admin', 'coo', 'manager');
+
+// Serialize an Inventory doc for the client (string id, drop internal _id).
+function publicInventory(doc) {
+  const { _id, __v, ...rest } = doc.toObject();
+  return { id: String(_id), ...rest };
+}
+
+// Build a sanitized inventory payload from the request body.
+function inventoryPayload(b = {}) {
+  return {
+    item_name: clean(b.item_name),
+    part_no: clean(b.part_no) || null,
+    serial_no: clean(b.serial_no) || null,
+    description: clean(b.description) || null,
+    purchase_date: clean(b.purchase_date)
+      ? new Date(b.purchase_date)
+      : null,
+    bill_no: clean(b.bill_no) || null,
+    class_type: clean(b.class_type),
+  };
+}
+
+// List — all authenticated users can read. Optional ?q= substring search on
+// name / part / serial for the Procurement picker.
+app.get('/api/inventory', async (req, res, next) => {
+  try {
+    const q = clean(req.query.q);
+    const filter = q
+      ? {
+          $or: [
+            { item_name: { $regex: q, $options: 'i' } },
+            { part_no: { $regex: q, $options: 'i' } },
+            { serial_no: { $regex: q, $options: 'i' } },
+          ],
+        }
+      : {};
+    const items = await Inventory.find(filter).sort({ item_name: 1 });
+    res.json({ items: items.map(publicInventory) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+app.post('/api/inventory', INVENTORY_WRITE, async (req, res, next) => {
+  try {
+    const doc = new Inventory(inventoryPayload(req.body));
+    await doc.save();
+    res.status(201).json({ item: publicInventory(doc) });
+  } catch (err) {
+    if (err.name === 'ValidationError') {
+      return res.status(400).json({ error: firstError(err) });
+    }
+    next(err);
+  }
+});
+
+app.patch('/api/inventory/:id', INVENTORY_WRITE, async (req, res, next) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({ error: 'Invalid id' });
+    }
+    const doc = await Inventory.findByIdAndUpdate(
+      req.params.id,
+      inventoryPayload(req.body),
+      { new: true, runValidators: true }
+    );
+    if (!doc) return res.status(404).json({ error: 'Item not found' });
+    res.json({ item: publicInventory(doc) });
+  } catch (err) {
+    if (err.name === 'ValidationError') {
+      return res.status(400).json({ error: firstError(err) });
+    }
+    next(err);
+  }
+});
+
+app.delete('/api/inventory/:id', INVENTORY_WRITE, deleteFrom(Inventory));
 
 // Fallback error handler.
 app.use((err, req, res, next) => {

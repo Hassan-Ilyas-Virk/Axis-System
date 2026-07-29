@@ -1,6 +1,11 @@
 import mongoose from 'mongoose';
 
-export const INCOME_TYPES = ['Petty Cash', 'Procurement Money', 'Special Fund'];
+export const INCOME_TYPES = [
+  'Petty Cash',
+  'Procurement Money',
+  'Special Fund',
+  'Other',
+];
 
 // Conditional "required" rules from the spec are enforced here (same guarantees
 // as the old Pydantic model validators): an invalid submission is rejected in
@@ -41,9 +46,9 @@ const incomeSchema = new mongoose.Schema(
       default: null,
       required: [
         function () {
-          return this.type === 'Special Fund';
+          return this.type === 'Special Fund' || this.type === 'Other';
         },
-        "Description is required when type is 'Special Fund'",
+        "Description is required for 'Special Fund' and 'Other'",
       ],
     },
   },
